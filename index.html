@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cuenco Tibetano</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 420px;
+      height: 320px;
+      overflow: hidden;
+      background: #1a1008;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    #wrapper {
+      position: relative;
+      width: 400px;
+      height: 300px;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(180, 120, 30, 0.5);
+      cursor: pointer;
+    }
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="wrapper">
+    <canvas id="canvas" width="400" height="300"></canvas>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const W = canvas.width;
+    const H = canvas.height;
+
+    // --- Assets ---
+    const img = new Image();
+    img.src = 'img/cuenco_tibetano_florvida.png';
+
+    const audio = new Audio('resources/chakra-5-bowl-39233.mp3');
+
+    // --- Ripple state ---
+    const ripples = [];
+    const MAX_RADIUS = Math.max(W, H) * 0.8;
+    const RING_GAP = 28;
+    const NUM_RINGS = 5;
+    const RIPPLE_SPEED = 1.6;
+
+    function addRipple(x, y) {
+      ripples.push({ x, y, radius: 0, alpha: 1 });
+    }
+
+    function updateRipples() {
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const r = ripples[i];
+        r.radius += RIPPLE_SPEED;
+        r.alpha = Math.max(0, 1 - r.radius / MAX_RADIUS);
+        if (r.alpha <= 0) ripples.splice(i, 1);
+      }
+    }
+
+    function drawRipples() {
+      for (const r of ripples) {
+        for (let k = 0; k < NUM_RINGS; k++) {
+          const ringRadius = r.radius - k * RING_GAP;
+          if (ringRadius <= 0) continue;
+
+          const ringAlpha = r.alpha * (1 - k / NUM_RINGS) * 0.7;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(r.x, r.y, ringRadius, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255, 230, 160, ${ringAlpha})`;
+          ctx.lineWidth = 2 - k * 0.3;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // --- Render loop ---
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      if (img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, 0, 0, W, H);
+      } else {
+        ctx.fillStyle = '#2a1a06';
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Subtle vignette
+      const vignette = ctx.createRadialGradient(W / 2, H / 2, W * 0.2, W / 2, H / 2, W * 0.75);
+      vignette.addColorStop(0, 'rgba(0,0,0,0)');
+      vignette.addColorStop(1, 'rgba(0,0,0,0.45)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, W, H);
+
+      updateRipples();
+      drawRipples();
+
+      requestAnimationFrame(draw);
+    }
+
+    img.onload = () => draw();
+    // Start loop even if image isn't cached yet
+    draw();
+
+    // Resize the browser window to canvas + 20px padding (10px each side)
+    window.resizeTo(
+      420 + (window.outerWidth - window.innerWidth),
+      320 + (window.outerHeight - window.innerHeight)
+    );
+
+    // --- Click handler ---
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+
+      addRipple(x, y);
+
+      // Restart sound from beginning on every click
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    });
+  </script>
+</body>
+</html>
